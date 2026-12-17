@@ -38,6 +38,7 @@
     }
     body.in-room {
       overflow: hidden;
+      overscroll-behavior: none;
       position: fixed;
       inset: 0;
       width: 100vw;
@@ -757,7 +758,7 @@
       .mini-host-lbl { max-width: 46px; font-size: 10px; }
       .btn-xs { padding: 4px 5px; font-size: 10px; flex-shrink: 0; }
       .room-badge, .phase-pill, .conn-pill { padding: 2px 5px; font-size: 9.5px; }
-      .phase-pill { overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
+      .phase-pill { flex-shrink: 0; }
       .room-body { padding: 4px; gap: 4px; }
       .seats-grid { gap: 3px; }
       .seat-footer { min-height: 17px; padding: 1px 4px; }
@@ -890,61 +891,28 @@
     #audio-unlock-bar {
       top: 48px;
       background: linear-gradient(135deg, #f59e0b, #d97706);
-    /* Persistent Stealth YouTube Background Audio Host
-       Stays inside viewport (>=200x200) at opacity 0.001 so browsers keep playing audio
-       while remaining 100% invisible and never covering any camera seat. */
+      color: #111827;
+      border: 1px solid #fef08a;
+    }
+    #bgm-unlock-bar {
+      top: 90px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      color: #ffffff;
+      border: 1px solid #c4b5fd;
+    }
+
+    /* Invisible Audio-Only YouTube Host:
+       Zero visual footprint, never shows any video frame or causes scrolling. */
     #yt-bgm-host {
       position: fixed;
       left: 0;
       bottom: 0;
-      width: 210px;
-      height: 210px;
+      width: 1px;
+      height: 1px;
       opacity: 0.001;
       pointer-events: none;
-      z-index: -1;
       overflow: hidden;
-      background: #0b1222;
-      border-radius: 12px;
-    }
-    #yt-bgm-host .yt-mini-head,
-    #yt-bgm-host #yt-bgm-hint {
-      display: none;
-    }
-    #yt-bgm-host.yt-debug-visible {
-      left: 10px;
-      bottom: 54px;
-      width: 236px;
-      height: auto;
-      opacity: 1;
-      pointer-events: auto;
-      z-index: 8600;
-      border: 1px solid var(--gold);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
-    }
-    #yt-bgm-host.yt-debug-visible .yt-mini-head {
-      display: flex;
-    }
-    #yt-bgm-host.yt-debug-visible #yt-bgm-hint {
-      display: block;
-    }
-    .yt-mini-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-      padding: 4px 7px;
-      background: #10182c;
-      font-size: 10px;
-      font-weight: 800;
-      color: var(--gold);
-    }
-    #yt-bgm-hint {
-      padding: 4px 7px;
-      font-size: 10px;
-      color: #cbd5e1;
-      background: #090f1f;
-      border-top: 1px solid var(--border);
-      line-height: 1.3;
+      z-index: -1;
     }
   </style>
 </head>
@@ -971,18 +939,9 @@
   <!-- Synced Room Music Unlock Pill (for Players/Viewers on mobile autoplay restriction) -->
   <button id="bgm-unlock-bar" class="hidden" onclick="unlockRoomBgmForGuest()">🎵 Chủ phòng đang phát nhạc — CHẠM ĐỂ NGHE 🔊</button>
 
-  <!-- Persistent YouTube BGM Audio Host (Hidden by default so it never covers seats) -->
-  <div id="yt-bgm-host">
-    <div class="yt-mini-head">
-      <span>▶️ Nhạc Phòng YT</span>
-      <div style="display:flex;gap:3px">
-        <button class="btn-xs btn-teal" onclick="applyYtAudioLoudness();sendYtCommand('playVideo',[])" title="Bật tiếng">🔊</button>
-        <button class="btn-xs btn-dark" onclick="toggleYtMiniPlayer(false)" title="Ẩn khung video, vẫn nghe nhạc">Ẩn video</button>
-        <button class="btn-xs btn-red" onclick="stopAndCloseYtMini()" title="Tắt hẳn nhạc YouTube">✕</button>
-      </div>
-    </div>
-    <div id="yt-bgm-frame-wrap" style="width:210px;height:140px;background:#000"></div>
-    <div id="yt-bgm-hint">⏳ Đang kết nối YouTube...</div>
+  <!-- Invisible Audio-Only YouTube Engine (Never displays video frame) -->
+  <div id="yt-bgm-host" aria-hidden="true">
+    <div id="yt-bgm-player-slot"></div>
   </div>
 
   <!-- =========================================================================
@@ -1091,6 +1050,7 @@
         <button class="btn-xs btn-dark" onclick="addPhaseSeconds(30)" title="Cộng 30 giây">+30s</button>
       </div>
       <div class="top-right">
+        <button id="btn-top-bgm" class="btn-xs btn-purple" onclick="openBgmModal()" title="Thêm &amp; phát nhạc nền YouTube cho cả phòng">🎵 Nhạc</button>
         <button id="btn-add-seat" class="btn-xs btn-green" onclick="addExtraSeatHost()" title="Thêm 1 ghế ngồi">+Ghế</button>
         <button id="btn-rem-seat" class="btn-xs btn-red" onclick="removeLastSeatHost()" title="Xóa 1 ghế cuối">-Ghế</button>
         <span class="conn-pill" id="host-viewer-pill" onclick="openChatModal()" style="cursor:pointer;background:rgba(59,130,246,0.2);border-color:rgba(96,165,250,0.45);color:#bfdbfe" title="Xem khán giả & Chat">👁️ 0</span>
@@ -1118,7 +1078,7 @@
           <button id="btn-mute-all-mic" class="btn-xs btn-dark" onclick="toggleAllMics()">🔇 Tắt Mic Phòng</button>
           <button id="btn-mute-all-cam" class="btn-xs btn-dark" onclick="toggleAllCams()">📷 Tắt Cam Phòng</button>
           <button class="btn-xs btn-dark" onclick="openEditDeckInRoom()">🃏 Đổi Bộ Bài</button>
-          <button id="btn-host-bgm-shortcut" class="btn-xs btn-purple" onclick="openSettings()">🎵 Nhạc Phòng</button>
+          <button id="btn-host-bgm-shortcut" class="btn-xs btn-purple" onclick="openBgmModal()">🎵 Nhạc Phòng</button>
         </div>
 
         <div class="notes-box">
@@ -1197,6 +1157,7 @@
         <span class="phase-pill" id="player-phase-pill">🌙 ĐÊM 1</span>
       </div>
       <div class="top-right">
+        <button id="p-btn-top-bgm" class="btn-xs btn-purple hidden" onclick="openBgmModal()" title="Chỉnh âm lượng nhạc nền">🎵</button>
         <span class="conn-pill" id="player-viewer-pill" onclick="openChatModal()" style="cursor:pointer;background:rgba(59,130,246,0.2);border-color:rgba(96,165,250,0.45);color:#bfdbfe" title="Xem khán giả & Chat">👁️ 0</span>
         <span class="conn-pill" id="player-conn-pill" onclick="openNetModal()" style="cursor:pointer">🔗 0/0</span>
         <button class="btn-xs btn-blue" onclick="openNetModal()">📶</button>
@@ -1497,62 +1458,8 @@
         </div>
       </div>
 
-      <!-- Ambient Music Controls -->
-      <div style="padding:10px;border-radius:11px;background:#090f1f;border:1px solid var(--border);margin-bottom:10px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
-          <span style="font-size:12px;font-weight:800;color:var(--gold)">🎵 Nhạc Nền Cả Phòng</span>
-          <button id="btn-bgm-toggle" class="btn-xs btn-dark" onclick="toggleBgm()">🔇 Đang Tắt</button>
-          <span id="bgm-guest-status-pill" class="hidden" style="font-size:11px;font-weight:700;color:#93c5fd">🔇 Đang tắt</span>
-        </div>
-
-        <!-- Notice shown to Players & Viewers when inside a room -->
-        <div id="bgm-guest-lock-note" class="hidden" style="padding:7px 9px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.35);font-size:11px;color:#bfdbfe;line-height:1.4;margin-bottom:8px">
-          👑 Chỉ <b>Chủ phòng</b> mới có quyền thêm nhạc và bật/tắt nhạc cho cả phòng. Khi Chủ phòng mở nhạc, bạn sẽ tự động nghe thấy và có thể chỉnh âm lượng loa máy mình bên dưới.
-        </div>
-
-        <!-- Volume Slider (Everyone can adjust their own local speaker loudness) -->
-        <div style="margin-bottom:8px">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;margin-bottom:4px">
-            <span>🔊 Âm lượng nhạc loa máy bạn: <b id="bgm-vol-val" style="color:var(--gold)">80%</b></span>
-            <button class="btn-xs btn-teal" onclick="testSpeakerBeep()">🔊 Thử Loa</button>
-          </div>
-          <input id="rng-bgm-vol" type="range" min="0" max="100" value="80" style="width:100%" oninput="setBgmVolume(this.value)">
-        </div>
-
-        <!-- Quick Guest Audio Unlock / YouTube Frame Buttons -->
-        <div id="bgm-guest-actions" class="hidden" style="display:flex;gap:6px;margin-bottom:4px">
-          <button class="btn-xs btn-green" style="flex:1;padding:7px" onclick="unlockRoomBgmForGuest();toast('Đã kích hoạt âm thanh nhạc nền 🔊','ok')">🔊 Bật Loa Nhạc Ngay</button>
-          <button id="btn-yt-mini-guest" class="btn-xs btn-dark hidden" style="padding:7px 10px" onclick="toggleYtMiniPlayer()">👁️ Khung YT</button>
-        </div>
-
-        <!-- Host-Only Music Selection & YouTube Uploader -->
-        <div id="bgm-host-controls">
-          <select id="sel-bgm-track" class="inp" style="padding:7px;font-size:12px;margin-bottom:8px" onchange="changeBgmTrack(this.value)">
-            <option value="0">🌲 Rừng Sâu Đêm Trăng</option>
-            <option value="1">🐺 Làng Sói Hoang Vu</option>
-            <option value="2">⚖️ Phiên Tòa Bình Minh</option>
-            <option value="yt">▶️ Nhạc YouTube / MP3 Tự Chọn</option>
-          </select>
-
-          <div style="border-top:1px solid var(--border);padding-top:8px">
-            <label class="field-label" style="font-size:11px;margin-bottom:4px">🎬 Chủ phòng thêm nhạc bằng link YouTube (hoặc link .mp3):</label>
-            <div style="display:flex;gap:5px;margin-bottom:5px">
-              <input id="inp-yt-bgm" class="inp" style="padding:6px 8px;font-size:12px;flex:1" placeholder="Dán link YouTube (hoặc https://...mp3)...">
-              <button class="btn-xs btn-gold" onclick="applyYoutubeBgm()">▶ Phát Cả Phòng</button>
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-              <span id="yt-bgm-status" style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Chưa gắn link nhạc</span>
-              <div style="display:flex;gap:4px;flex-shrink:0">
-                <button id="btn-yt-mini" class="btn-xs btn-dark hidden" onclick="toggleYtMiniPlayer()">👁️ Khung YT</button>
-                <button id="btn-yt-clear" class="btn-xs btn-red hidden" onclick="clearYoutubeBgm()">✕ Xóa</button>
-              </div>
-            </div>
-            <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.35">
-              💡 Mẹo: Nếu video YouTube bị bản quyền chặn nhúng, hãy chọn bản <b>Lyric / Cover / Không bản quyền</b> hoặc bấm nút <b>▶</b> ngay trên khung YouTube góc dưới trái.
-            </div>
-          </div>
-        </div>
-      </div>
+      <!-- Shortcut to Dedicated Room Music (YouTube / MP3 / Ambient) -->
+      <button class="btn btn-purple" style="width:100%;margin-bottom:10px" onclick="closeSettings();openBgmModal()">🎵 Mở Nhạc Nền YouTube &amp; Loa Phòng</button>
 
       <!-- Custom Wallpaper URL -->
       <div>
@@ -1560,6 +1467,71 @@
         <div style="display:flex;gap:6px">
           <input id="inp-bg-url" class="inp" style="padding:7px 9px;font-size:12px" placeholder="https://...">
           <button class="btn-xs btn-gold" onclick="saveCustomBg()">Lưu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: DEDICATED AUDIO-ONLY ROOM MUSIC (YOUTUBE / MP3 / AMBIENT)
+  ========================================================================= -->
+  <div id="modal-bgm" class="modal-bg hidden" onclick="if(event.target===this)closeBgmModal()">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span class="modal-title">🎵 Nhạc Nền Phòng (Chỉ Âm Thanh)</span>
+        <button class="close-btn" onclick="closeBgmModal()">✕</button>
+      </div>
+
+      <div style="padding:10px;border-radius:11px;background:#090f1f;border:1px solid var(--border)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px">
+          <span style="font-size:12px;font-weight:800;color:var(--gold)">Trạng thái nhạc phòng</span>
+          <button id="btn-bgm-toggle" class="btn-xs btn-dark" onclick="toggleBgm()">🔇 Đang Tắt</button>
+          <span id="bgm-guest-status-pill" class="hidden" style="font-size:11px;font-weight:700;color:#93c5fd">🔇 Đang tắt</span>
+        </div>
+
+        <!-- Notice shown to Players & Viewers when inside a room -->
+        <div id="bgm-guest-lock-note" class="hidden" style="padding:8px 10px;border-radius:8px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.35);font-size:11px;color:#bfdbfe;line-height:1.45;margin-bottom:10px">
+          👑 Chỉ <b>Chủ phòng</b> mới có quyền thêm link YouTube và bật/tắt nhạc. Khi Chủ phòng mở nhạc, máy bạn sẽ tự động nghe đúng đoạn đang phát (ẩn hoàn toàn video).
+        </div>
+
+        <!-- Volume Slider (Everyone adjusts their own local speaker volume) -->
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;margin-bottom:4px">
+            <span>🔊 Âm lượng nhạc loa máy bạn: <b id="bgm-vol-val" style="color:var(--gold)">80%</b></span>
+            <button class="btn-xs btn-teal" onclick="testSpeakerBeep()">🔊 Thử Loa</button>
+          </div>
+          <input id="rng-bgm-vol" type="range" min="0" max="100" value="80" style="width:100%" oninput="setBgmVolume(this.value)">
+        </div>
+
+        <!-- Quick Guest Audio Unlock Button -->
+        <div id="bgm-guest-actions" class="hidden" style="margin-bottom:4px">
+          <button class="btn btn-green" style="width:100%;padding:9px" onclick="unlockRoomBgmForGuest();toast('Đã kích hoạt loa nhạc nền 🔊','ok')">🔊 Bật Loa Nghe Đúng Đoạn Chủ Phòng</button>
+        </div>
+
+        <!-- Host-Only YouTube / MP3 & Ambient Controls -->
+        <div id="bgm-host-controls">
+          <div style="border-top:1px solid var(--border);padding-top:10px;margin-bottom:10px">
+            <label class="field-label" style="font-size:12px;color:var(--gold);margin-bottom:5px">▶️ Dán link YouTube (hoặc link .mp3) để phát nhạc nền:</label>
+            <div style="display:flex;gap:6px;margin-bottom:6px">
+              <input id="inp-yt-bgm" class="inp" style="padding:8px 10px;font-size:13px;flex:1" placeholder="https://youtu.be/... hoặc https://youtube.com/watch?v=..." onkeydown="if(event.key==='Enter')applyYoutubeBgm()">
+              <button class="btn btn-xs btn-gold" style="padding:0 12px;font-size:12px" onclick="applyYoutubeBgm()">▶ Phát</button>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <span id="yt-bgm-status" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Chưa gắn link nhạc</span>
+              <button id="btn-yt-clear" class="btn-xs btn-red hidden" onclick="clearYoutubeBgm()">✕ Xóa link</button>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:5px;line-height:1.4">
+              💡 Chỉ phát tiếng nhạc ngầm (không hiện khung video). Nếu bài có bản quyền bị chủ kênh YouTube chặn nhúng, hãy đổi sang bản <b>Lyric / Cover / Không bản quyền</b> hoặc link <b>.mp3</b>.
+            </div>
+          </div>
+
+          <label class="field-label" style="font-size:11px;margin-bottom:4px">Hoặc chọn nhạc nền Ma Sói tích hợp sẵn:</label>
+          <select id="sel-bgm-track" class="inp" style="padding:8px;font-size:12px" onchange="changeBgmTrack(this.value)">
+            <option value="0">🌲 Rừng Sâu Đêm Trăng</option>
+            <option value="1">🐺 Làng Sói Hoang Vu</option>
+            <option value="2">⚖️ Phiên Tòa Bình Minh</option>
+            <option value="yt">▶️ Nhạc YouTube / MP3 Tự Chọn</option>
+          </select>
         </div>
       </div>
     </div>
@@ -2290,6 +2262,7 @@
 
       const code = String(Math.floor(1000 + Math.random() * 9000));
       const now = Date.now();
+      const liveBgm = S.bgmOn ? getHostCurrentBgmPos() : null;
       const seatsMap = {};
       for (let i = 0; i < S.setupCount; i++) {
         seatsMap["s" + i] = makeEmptySeat(i);
@@ -2321,10 +2294,10 @@
         bgmTrack: Number(S.bgmTrack) || 0,
         bgmYtId: S.bgmYtId || "",
         bgmYtUrl: S.bgmYtUrl || "",
-        bgmStartedAt: S.bgmOn ? now : 0,
-        bgmPosSec: 0,
+        bgmStartedAt: S.bgmOn ? (S.bgmStartedAt || now) : 0,
+        bgmPosSec: liveBgm ? Number(liveBgm.pos.toFixed(2)) : 0,
         bgmPosAt: S.bgmOn ? now : 0,
-        bgmDuration: 0,
+        bgmDuration: liveBgm && liveBgm.dur > 0 ? Number(liveBgm.dur.toFixed(2)) : Number((S.bgmDuration || 0).toFixed(2)),
         bgmSeq: S.bgmOn ? 1 : 0,
         createdAt: now,
         updatedAt: now
@@ -3350,7 +3323,10 @@
       }
 
       if (S.isHost) {
-        document.getElementById("host-room-title").textContent = "#" + r.code + " (" + occupiedCnt + "/" + n + ")";
+        const compactHost = window.innerWidth <= 900;
+        document.getElementById("host-room-title").textContent = compactHost
+          ? ("#" + r.code)
+          : ("#" + r.code + " (" + occupiedCnt + "/" + n + ")");
         document.getElementById("host-sidebar-name").textContent = r.hostName || "Quản trò";
         const addBtn = document.getElementById("btn-add-seat");
         if (addBtn) addBtn.disabled = (n >= 16);
@@ -3363,7 +3339,10 @@
         if (mcBtn) mcBtn.textContent = r.allCamMuted ? "📹 Mở Cam Phòng" : "📷 Tắt Cam Phòng";
         renderModNotes();
       } else {
-        document.getElementById("player-room-title").textContent = "#" + r.code + " (" + occupiedCnt + "/" + n + ")";
+        const compactGuest = window.innerWidth <= 900;
+        document.getElementById("player-room-title").textContent = compactGuest
+          ? ("#" + r.code)
+          : ("#" + r.code + " (" + occupiedCnt + "/" + n + ")");
         document.getElementById("player-host-name").textContent = r.hostName || "Quản trò";
 
         document.querySelectorAll(".player-only-btn").forEach(function (el) {
@@ -4474,8 +4453,6 @@
     ========================================================================= */
     function openSettings() {
       document.getElementById("inp-bg-url").value = safeGetStorage(localStorage, "wolf_bg_url", "");
-      const ytInp = document.getElementById("inp-yt-bgm");
-      if (ytInp && !ytInp.value && S.bgmYtUrl) ytInp.value = S.bgmYtUrl;
       updateBgmUI();
       updateMirrorBtns();
       refreshPreviewOverlays();
@@ -4484,6 +4461,16 @@
     function closeSettings() {
       stopPreviewStream();
       document.getElementById("modal-settings").classList.add("hidden");
+    }
+
+    function openBgmModal() {
+      const ytInp = document.getElementById("inp-yt-bgm");
+      if (ytInp && !ytInp.value && S.bgmYtUrl) ytInp.value = S.bgmYtUrl;
+      updateBgmUI();
+      document.getElementById("modal-bgm").classList.remove("hidden");
+    }
+    function closeBgmModal() {
+      document.getElementById("modal-bgm").classList.add("hidden");
     }
 
     async function testCamMicInSettings() {
@@ -4814,10 +4801,10 @@
     }
 
     function setYtHint(text, isErr) {
-      const el = document.getElementById("yt-bgm-hint");
+      const el = document.getElementById("yt-bgm-status");
       if (!el) return;
       el.textContent = text;
-      el.style.color = isErr ? "#fecaca" : "#cbd5e1";
+      el.style.color = isErr ? "#fecaca" : "#a7f3d0";
     }
 
     function loadYoutubeApi() {
@@ -4927,14 +4914,8 @@
         S.ytPlayer = null;
       }
       S.ytPlayerReady = false;
-      const wrap = document.getElementById("yt-bgm-frame-wrap");
-      if (wrap) wrap.innerHTML = "";
-      toggleYtMiniPlayer(false);
-    }
-
-    function toggleYtMinimized(forceMini) {
-      // Kept for backwards compatibility; YouTube player is hidden audio-only by default
-      if (forceMini === true) toggleYtMiniPlayer(false);
+      const host = document.getElementById("yt-bgm-host");
+      if (host) host.innerHTML = '<div id="yt-bgm-player-slot"></div>';
     }
 
     function isValidHttpOrigin() {
@@ -5031,9 +5012,28 @@
       }
     }
 
+    async function publishHostBgmPosOnly() {
+      if (!S.isHost || !S.roomCode || !S.roomData || !S.bgmOn) return;
+      const lp = getHostCurrentBgmPos();
+      if (!lp) return;
+      const now = Date.now();
+      S.bgmPosSec = lp.pos;
+      S.bgmPosAt = now;
+      if (lp.dur > 0) S.bgmDuration = lp.dur;
+      const payload = {
+        bgmPosSec: Number(lp.pos.toFixed(2)),
+        bgmPosAt: now,
+        bgmDuration: Number((S.bgmDuration || 0).toFixed(2))
+      };
+      Object.assign(S.roomData, payload);
+      try {
+        await fsPatchRoom(S.roomCode, payload, ["bgmPosSec", "bgmPosAt", "bgmDuration"]);
+      } catch (e) {}
+    }
+
     function mountYtBgmFrame(videoId, startSeconds) {
-      const wrap = document.getElementById("yt-bgm-frame-wrap");
-      if (!wrap || !videoId) return;
+      const host = document.getElementById("yt-bgm-host");
+      if (!host || !videoId) return;
 
       if (S.ytPlayer) {
         try { S.ytPlayer.destroy(); } catch (e) {}
@@ -5042,42 +5042,54 @@
       S.ytPlayerReady = false;
       S.ytForceSyncOnPlay = !S.isHost;
 
-      // Stay completely hidden (stealth audio-only mode) so video never blocks camera seats
-      toggleYtMiniPlayer(false);
-      setYtHint("⏳ Đang kết nối nhạc nền YouTube...", false);
+      setYtHint("⏳ Đang tải nhạc nền YouTube...", false);
+
+      // Fresh mount slot inside invisible 1x1 audio-only container (no visible video ever)
+      const slotId = "yt-slot-" + Date.now();
+      host.innerHTML = '<div id="' + slotId + '"></div>';
 
       const startAt = (startSeconds && startSeconds > 1 && startSeconds < 14400) ? Math.floor(startSeconds) : 0;
       const validOrigin = isValidHttpOrigin();
-      const originParam = validOrigin ? ("&origin=" + encodeURIComponent(window.location.origin)) : "";
-      const refParam = validOrigin ? ("&widget_referrer=" + encodeURIComponent(window.location.href)) : "";
-      const startParam = startAt > 0 ? ("&start=" + startAt) : "";
 
-      // Omit &playlist= so YouTube strictly honors &start= and seekTo(); looping is handled cleanly in onStateChange === 0
-      const src = "https://www.youtube.com/embed/" + encodeURIComponent(videoId) +
-        "?autoplay=1&mute=0&enablejsapi=1&controls=1&playsinline=1&rel=0" + startParam + originParam + refParam;
+      const createPlayer = function () {
+        if (!document.getElementById(slotId) || S.bgmYtId !== videoId) return;
+        if (!(window.YT && window.YT.Player)) {
+          setYtHint("❌ Không tải được trình phát YouTube (kiểm tra mạng/AdBlock).", true);
+          return;
+        }
+        const pVars = {
+          autoplay: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          iv_load_policy: 3,
+          modestbranding: 1,
+          playsinline: 1,
+          rel: 0
+        };
+        if (startAt > 0) pVars.start = startAt;
+        if (validOrigin) {
+          pVars.origin = window.location.origin;
+          pVars.widget_referrer = window.location.href;
+        }
 
-      wrap.innerHTML = "";
-      const ifr = document.createElement("iframe");
-      ifr.id = "yt-bgm-iframe";
-      ifr.style.width = "100%";
-      ifr.style.height = "100%";
-      ifr.style.border = "0";
-      ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
-      ifr.referrerPolicy = "strict-origin-when-cross-origin";
-      ifr.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-      ifr.allowFullscreen = true;
-      ifr.src = src;
-      wrap.appendChild(ifr);
-
-      const bindYtController = function () {
-        const curIfr = document.getElementById("yt-bgm-iframe");
-        if (!curIfr || S.bgmYtId !== videoId || S.ytPlayer) return;
-        if (!(window.YT && window.YT.Player)) return;
         try {
-          S.ytPlayer = new window.YT.Player("yt-bgm-iframe", {
+          S.ytPlayer = new window.YT.Player(slotId, {
+            width: "200",
+            height: "200",
+            videoId: videoId,
+            playerVars: pVars,
             events: {
               onReady: function (ev) {
                 S.ytPlayerReady = true;
+                try {
+                  const ifr = ev.target.getIframe ? ev.target.getIframe() : null;
+                  if (ifr) {
+                    ifr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+                    ifr.setAttribute("allow", "autoplay; encrypted-media");
+                  }
+                } catch (e) {}
+
                 const volPct = Math.round(S.bgmVol * 100);
                 try {
                   if (volPct <= 0) ev.target.mute();
@@ -5096,25 +5108,31 @@
                   }
                   if (S.bgmOn) ev.target.playVideo();
                 } catch (e) {}
+
+                // If mobile browser blocked autoplay after 1.3s, show tap-to-hear pill
+                setTimeout(function () {
+                  if (!S.bgmOn || S.bgmMode !== "yt" || !S.ytPlayer || !S.ytPlayerReady) return;
+                  try {
+                    const st = S.ytPlayer.getPlayerState ? S.ytPlayer.getPlayerState() : -1;
+                    if (st !== 1 && st !== 3) {
+                      S.bgmNeedsTap = true;
+                      const bar = document.getElementById("bgm-unlock-bar");
+                      if (bar) bar.classList.remove("hidden");
+                    }
+                  } catch (e) {}
+                }, 1300);
               },
               onStateChange: function (ev) {
                 if (ev.data === 1) {
                   S.bgmNeedsTap = false;
                   const bar = document.getElementById("bgm-unlock-bar");
                   if (bar) bar.classList.add("hidden");
-                  setYtHint("🔊 Đang phát nhạc nền ẩn!", false);
+                  setYtHint("🔊 Đang phát nhạc nền YouTube (Chỉ âm thanh)", false);
                   applyYtAudioLoudness();
 
                   if (S.isHost) {
-                    const lp = getHostCurrentBgmPos();
-                    if (lp) {
-                      S.bgmPosSec = lp.pos;
-                      S.bgmPosAt = Date.now();
-                      if (lp.dur > 0) S.bgmDuration = lp.dur;
-                      syncBgmStateToRoomHost();
-                    }
+                    publishHostBgmPosOnly();
                   } else if (S.ytForceSyncOnPlay && S.roomData && S.roomData.bgmOn) {
-                    // Enforce exact Host timestamp the instant playback actually starts (fixes YouTube ignoring &start= or delayed mobile tap)
                     S.ytForceSyncOnPlay = false;
                     try {
                       const cur = Number(ev.target.getCurrentTime ? ev.target.getCurrentTime() : 0);
@@ -5128,7 +5146,6 @@
                     } catch (e) {}
                   }
                 } else if (ev.data === 0 && S.bgmOn) {
-                  // Seamless loop when song ends
                   try {
                     ev.target.seekTo(0, true);
                     ev.target.playVideo();
@@ -5136,7 +5153,7 @@
                       S.bgmPosSec = 0;
                       S.bgmPosAt = Date.now();
                       S.bgmStartedAt = Date.now();
-                      syncBgmStateToRoomHost();
+                      publishHostBgmPosOnly();
                     }
                   } catch (e) {}
                 } else if (ev.data === -1 || ev.data === 2) {
@@ -5151,41 +5168,34 @@
                 const code = ev && ev.data;
                 if (code === 153) {
                   if (!isValidHttpOrigin()) {
-                    setYtHint("⚠️ Lỗi 153: YouTube chặn phát trong khung Xem trước / ổ D://. Hãy mở bằng link GitHub (https://)!", true);
-                    toast("⚠️ YouTube chặn phát trong khung Xem trước (Lỗi 153) — hãy test trên link GitHub https://!", "warn");
+                    setYtHint("⚠️ Lỗi 153: YouTube chặn trong khung Xem trước. Hãy mở link GitHub (https://)!", true);
+                    toast("⚠️ YouTube chặn phát trong Preview (Lỗi 153) — hãy mở trên link GitHub https://!", "warn");
                   } else {
-                    setYtHint("⚠️ Lỗi 153: Trình duyệt/AdBlock đang ẩn Referer tới YouTube.", true);
-                    toast("⚠️ Lỗi 153 từ YouTube: hãy kiểm tra tiện ích chặn quảng cáo!", "error");
+                    setYtHint("⚠️ Lỗi 153: Trình duyệt/AdBlock đang chặn YouTube.", true);
+                    toast("⚠️ Lỗi 153 từ YouTube: kiểm tra tiện ích chặn quảng cáo!", "error");
                   }
                 } else if (code === 101 || code === 150) {
-                  setYtHint("❌ Video này bị chủ kênh chặn nhúng! Hãy chọn bản Lyric/Cover khác hoặc link .mp3.", true);
-                  toast("⚠️ Video YouTube này bị chủ kênh chặn phát trên web khác! Hãy đổi sang link khác.", "error");
+                  setYtHint("❌ Bài này bị chủ kênh chặn nhúng! Chọn bản Lyric/Cover khác hoặc link .mp3.", true);
+                  toast("⚠️ Video YouTube này bị chủ kênh chặn phát trên web khác! Đổi sang link Lyric/Cover nhé.", "error");
                 } else {
-                  setYtHint("❌ Lỗi YouTube (mã " + code + "). Thử link khác hoặc bật nhạc tích hợp.", true);
-                  toast("❌ Không phát được video YouTube (mã " + code + ")!", "error");
+                  setYtHint("❌ Lỗi YouTube (mã " + code + "). Thử link khác hoặc nhạc tích hợp.", true);
+                  toast("❌ Không phát được nhạc YouTube (mã " + code + ")!", "error");
                 }
               }
             }
           });
-        } catch (e) {}
+        } catch (e) {
+          setYtHint("❌ Không khởi tạo được trình phát nhạc YouTube.", true);
+        }
       };
 
       if (window.YT && window.YT.Player) {
-        bindYtController();
+        createPlayer();
       } else {
         loadYoutubeApi().then(function (ok) {
-          if (ok) bindYtController();
+          if (ok) createPlayer();
+          else setYtHint("❌ Không kết nối được YouTube API.", true);
         });
-      }
-    }
-
-    function toggleYtMiniPlayer(forceState) {
-      const host = document.getElementById("yt-bgm-host");
-      if (!host) return;
-      if (typeof forceState === "boolean") {
-        host.classList.toggle("yt-debug-visible", forceState);
-      } else {
-        host.classList.toggle("yt-debug-visible");
       }
     }
 
@@ -5297,10 +5307,8 @@
         : (S.bgmStartedAt > 0 ? Math.max(0, (Date.now() - S.bgmStartedAt) / 1000) : 0);
 
       if (S.bgmMode === "yt" && S.bgmYtId) {
-        // Keep YouTube completely hidden while unlocking audio and jumping right to Host's current second
-        toggleYtMiniPlayer(false);
         S.ytForceSyncOnPlay = true;
-        if (!S.ytPlayer && !document.getElementById("yt-bgm-iframe")) {
+        if (!S.ytPlayer) {
           mountYtBgmFrame(S.bgmYtId, targetSec);
         } else {
           applyYtAudioLoudness();
@@ -5352,8 +5360,8 @@
         mountYtBgmFrame(vid, 0);
         syncBgmStateToRoomHost();
         updateBgmUI();
-        closeSettings();
-        toast("🎵 Đang phát nhạc nền YouTube ẩn cho cả phòng!", "ok");
+        closeBgmModal();
+        toast("🎵 Đang phát nhạc nền YouTube (chỉ âm thanh) cho cả phòng!", "ok");
         return;
       }
 
@@ -5372,6 +5380,7 @@
         playDirectAudioBgm(raw, 0);
         syncBgmStateToRoomHost();
         updateBgmUI();
+        closeBgmModal();
         toast("🔊 Đang phát link nhạc MP3/Audio cho cả phòng!", "ok");
         return;
       }
@@ -5414,7 +5423,6 @@
       const guestPill = document.getElementById("bgm-guest-status-pill");
       const guestNote = document.getElementById("bgm-guest-lock-note");
       const guestActs = document.getElementById("bgm-guest-actions");
-      const guestYtBtn = document.getElementById("btn-yt-mini-guest");
       const hostCtrls = document.getElementById("bgm-host-controls");
 
       if (btn) {
@@ -5431,7 +5439,6 @@
       }
       if (guestNote) guestNote.classList.toggle("hidden", canCtrl);
       if (guestActs) guestActs.classList.toggle("hidden", canCtrl || !S.bgmOn);
-      if (guestYtBtn) guestYtBtn.classList.toggle("hidden", !(S.bgmOn && S.bgmMode === "yt" && S.bgmYtId));
       if (hostCtrls) hostCtrls.classList.toggle("hidden", !canCtrl);
 
       const sel = document.getElementById("sel-bgm-track");
@@ -5439,21 +5446,29 @@
         sel.value = (S.bgmMode === "yt" || S.bgmMode === "audio") ? "yt" : String(S.bgmTrack);
       }
       const st = document.getElementById("yt-bgm-status");
-      const miniBtn = document.getElementById("btn-yt-mini");
       const clrBtn = document.getElementById("btn-yt-clear");
       const hasCustom = !!(S.bgmYtId || S.bgmYtUrl);
       if (st) {
+        st.style.color = "var(--muted)";
         if (S.bgmYtId) {
-          st.textContent = "✅ YouTube: " + S.bgmYtId + (S.bgmOn && S.bgmMode === "yt" ? " (Đang phát)" : " (Tạm dừng)");
+          st.textContent = "✅ YouTube: " + S.bgmYtId + (S.bgmOn && S.bgmMode === "yt" ? " (Đang phát chỉ âm thanh)" : " (Tạm dừng)");
         } else if (S.bgmYtUrl && isDirectAudioUrl(S.bgmYtUrl)) {
           st.textContent = "✅ Link MP3/Audio" + (S.bgmOn && S.bgmMode === "audio" ? " (Đang phát)" : " (Tạm dừng)");
         } else {
           st.textContent = "Chưa gắn link nhạc";
         }
       }
-      if (miniBtn) miniBtn.classList.toggle("hidden", !S.bgmYtId);
       if (clrBtn) clrBtn.classList.toggle("hidden", !hasCustom);
 
+      const topHostBgm = document.getElementById("btn-top-bgm");
+      if (topHostBgm) {
+        topHostBgm.textContent = S.bgmOn ? "🔊 Nhạc" : "🎵 Nhạc";
+        topHostBgm.className = "btn-xs " + (S.bgmOn ? "btn-green" : "btn-purple");
+      }
+      const topGuestBgm = document.getElementById("p-btn-top-bgm");
+      if (topGuestBgm) {
+        topGuestBgm.classList.toggle("hidden", !S.bgmOn);
+      }
       const hostShortcut = document.getElementById("btn-host-bgm-shortcut");
       if (hostShortcut) {
         hostShortcut.textContent = S.bgmOn ? "🔊 Nhạc: BẬT" : "🎵 Nhạc Phòng";
@@ -5481,16 +5496,14 @@
         stopSynthBgm();
         stopDirectAudioBgm();
         if (S.bgmOn) {
-          if (!S.ytPlayer && !document.getElementById("yt-bgm-iframe")) {
+          if (!S.ytPlayer) {
             mountYtBgmFrame(S.bgmYtId, 0);
           } else {
-            toggleYtMiniPlayer(false);
             applyYtAudioLoudness();
             sendYtCommand("playVideo", []);
           }
         } else {
           sendYtCommand("pauseVideo", []);
-          toggleYtMiniPlayer(false);
         }
       } else if (S.bgmMode === "audio" && S.bgmYtUrl) {
         stopSynthBgm();
@@ -5815,10 +5828,17 @@
         markPeerSandboxBlocked();
       }
     });
+
     window.addEventListener("pagehide", sendExitBeacon);
     window.addEventListener("beforeunload", sendExitBeacon);
+
     document.addEventListener("pointerdown", function () {
       if (S.audioBlocked) unlockAllRemoteAudio();
+    }, { passive: true });
+    document.addEventListener("click", function () {
+      if (S.bgmNeedsTap) unlockRoomBgmForGuest();
+    }, { passive: true });
+    document.addEventListener("touchend", function () {
       if (S.bgmNeedsTap) unlockRoomBgmForGuest();
     }, { passive: true });
 
