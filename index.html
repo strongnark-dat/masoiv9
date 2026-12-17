@@ -750,9 +750,14 @@
     @media (max-width: 900px) {
       .host-sidebar, .room-chat-sidebar { display: none !important; }
       .room-top { height: 40px; padding: 0 5px; gap: 4px; }
-      .top-left, .top-right { gap: 3px; }
-      .btn-xs { padding: 4px 6px; font-size: 10px; }
-      .room-badge, .phase-pill, .conn-pill { padding: 2px 6px; font-size: 10px; }
+      .top-left { flex: 1 1 auto; min-width: 0; gap: 3px; overflow: hidden; }
+      .top-right { flex: 0 0 auto; gap: 3px; }
+      .mini-host-cam { padding: 2px 5px 2px 2px; gap: 4px; flex-shrink: 1; min-width: 0; }
+      .mini-host-thumb { width: 26px; height: 22px; font-size: 12px; flex-shrink: 0; }
+      .mini-host-lbl { max-width: 46px; font-size: 10px; }
+      .btn-xs { padding: 4px 5px; font-size: 10px; flex-shrink: 0; }
+      .room-badge, .phase-pill, .conn-pill { padding: 2px 5px; font-size: 9.5px; }
+      .phase-pill { overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
       .room-body { padding: 4px; gap: 4px; }
       .seats-grid { gap: 3px; }
       .seat-footer { min-height: 17px; padding: 1px 4px; }
@@ -885,42 +890,42 @@
     #audio-unlock-bar {
       top: 48px;
       background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #111827;
-      border: 1px solid #fef08a;
-    }
-    #bgm-unlock-bar {
-      bottom: 56px;
-      background: linear-gradient(135deg, #8b5cf6, #6d28d9);
-      color: #fff;
-      border: 1px solid #ddd6fe;
-    }
-
-    /* Persistent YouTube Background Player Host (must stay inside viewport so Chrome/Safari never mute or throttle audio) */
+    /* Persistent Stealth YouTube Background Audio Host
+       Stays inside viewport (>=200x200) at opacity 0.001 so browsers keep playing audio
+       while remaining 100% invisible and never covering any camera seat. */
     #yt-bgm-host {
       position: fixed;
+      left: 0;
+      bottom: 0;
+      width: 210px;
+      height: 210px;
+      opacity: 0.001;
+      pointer-events: none;
+      z-index: -1;
+      overflow: hidden;
+      background: #0b1222;
+      border-radius: 12px;
+    }
+    #yt-bgm-host .yt-mini-head,
+    #yt-bgm-host #yt-bgm-hint {
+      display: none;
+    }
+    #yt-bgm-host.yt-debug-visible {
       left: 10px;
       bottom: 54px;
       width: 236px;
-      background: #0b1222;
-      border: 1px solid var(--gold);
-      border-radius: 12px;
-      overflow: hidden;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
+      height: auto;
+      opacity: 1;
+      pointer-events: auto;
       z-index: 8600;
-      display: none;
+      border: 1px solid var(--gold);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
     }
-    #yt-bgm-host.yt-visible {
+    #yt-bgm-host.yt-debug-visible .yt-mini-head {
+      display: flex;
+    }
+    #yt-bgm-host.yt-debug-visible #yt-bgm-hint {
       display: block;
-    }
-    #yt-bgm-host.yt-minimized {
-      width: 148px;
-    }
-    #yt-bgm-host.yt-minimized #yt-bgm-frame-wrap {
-      width: 148px !important;
-      height: 84px !important;
-    }
-    #yt-bgm-host.yt-minimized #yt-bgm-hint {
-      display: none;
     }
     .yt-mini-head {
       display: flex;
@@ -966,17 +971,17 @@
   <!-- Synced Room Music Unlock Pill (for Players/Viewers on mobile autoplay restriction) -->
   <button id="bgm-unlock-bar" class="hidden" onclick="unlockRoomBgmForGuest()">🎵 Chủ phòng đang phát nhạc — CHẠM ĐỂ NGHE 🔊</button>
 
-  <!-- Persistent YouTube BGM Mini-Player (Stays in viewport so browsers allow audio) -->
+  <!-- Persistent YouTube BGM Audio Host (Hidden by default so it never covers seats) -->
   <div id="yt-bgm-host">
     <div class="yt-mini-head">
       <span>▶️ Nhạc Phòng YT</span>
       <div style="display:flex;gap:3px">
         <button class="btn-xs btn-teal" onclick="applyYtAudioLoudness();sendYtCommand('playVideo',[])" title="Bật tiếng">🔊</button>
-        <button id="btn-yt-collapse" class="btn-xs btn-dark" onclick="toggleYtMinimized()">Thu gọn</button>
-        <button class="btn-xs btn-red" onclick="stopAndCloseYtMini()" title="Tắt khung YouTube">✕</button>
+        <button class="btn-xs btn-dark" onclick="toggleYtMiniPlayer(false)" title="Ẩn khung video, vẫn nghe nhạc">Ẩn video</button>
+        <button class="btn-xs btn-red" onclick="stopAndCloseYtMini()" title="Tắt hẳn nhạc YouTube">✕</button>
       </div>
     </div>
-    <div id="yt-bgm-frame-wrap" style="width:236px;height:133px;background:#000"></div>
+    <div id="yt-bgm-frame-wrap" style="width:210px;height:140px;background:#000"></div>
     <div id="yt-bgm-hint">⏳ Đang kết nối YouTube...</div>
   </div>
 
@@ -1825,6 +1830,11 @@
       bgmYtId: "",
       bgmSeq: 0,
       bgmStartedAt: 0,
+      bgmPosSec: 0,
+      bgmPosAt: 0,
+      bgmDuration: 0,
+      lastGuestSeekAt: 0,
+      ytForceSyncOnPlay: false,
       guestSyncedBgmKey: "",
       bgmNeedsTap: false,
       ytPlayer: null,
@@ -2312,6 +2322,9 @@
         bgmYtId: S.bgmYtId || "",
         bgmYtUrl: S.bgmYtUrl || "",
         bgmStartedAt: S.bgmOn ? now : 0,
+        bgmPosSec: 0,
+        bgmPosAt: S.bgmOn ? now : 0,
+        bgmDuration: 0,
         bgmSeq: S.bgmOn ? 1 : 0,
         createdAt: now,
         updatedAt: now
@@ -2717,6 +2730,19 @@
           if (S.peerId) {
             hostPatch.hostPeerId = S.peerId;
             masks.push("hostPeerId");
+          }
+          // Continuously publish Host's live music playback timestamp so late joiners sync to the exact second
+          if (S.bgmOn && (S.bgmMode === "yt" || S.bgmMode === "audio")) {
+            const livePos = getHostCurrentBgmPos();
+            if (livePos) {
+              S.bgmPosSec = livePos.pos;
+              S.bgmPosAt = now;
+              if (livePos.dur > 0) S.bgmDuration = livePos.dur;
+              hostPatch.bgmPosSec = Number(livePos.pos.toFixed(2));
+              hostPatch.bgmPosAt = now;
+              hostPatch.bgmDuration = Number((S.bgmDuration || 0).toFixed(2));
+              masks.push("bgmPosSec", "bgmPosAt", "bgmDuration");
+            }
           }
           await fsPatchRoom(S.roomCode, hostPatch, masks);
         } else if (S.isViewer) {
@@ -3128,7 +3154,10 @@
       const rem = Math.max(0, Math.floor(((r.phaseEndAt || Date.now()) - Date.now()) / 1000));
       const mm = pad2(Math.floor(rem / 60));
       const ss = pad2(rem % 60);
-      const label = (isNight ? "🌙 ĐÊM " : "☀️ NGÀY ") + day + " • " + mm + ":" + ss;
+      const compact = window.innerWidth <= 900;
+      const label = compact
+        ? ((isNight ? "🌙Đ" : "☀️N") + day + " " + mm + ":" + ss)
+        : ((isNight ? "🌙 ĐÊM " : "☀️ NGÀY ") + day + " • " + mm + ":" + ss);
 
       const hp = document.getElementById("host-phase-pill");
       const pp = document.getElementById("player-phase-pill");
@@ -4904,12 +4933,8 @@
     }
 
     function toggleYtMinimized(forceMini) {
-      const host = document.getElementById("yt-bgm-host");
-      const btn = document.getElementById("btn-yt-collapse");
-      if (!host) return;
-      S.ytMinimized = (typeof forceMini === "boolean") ? forceMini : !S.ytMinimized;
-      host.classList.toggle("yt-minimized", S.ytMinimized);
-      if (btn) btn.textContent = S.ytMinimized ? "Mở to" : "Thu gọn";
+      // Kept for backwards compatibility; YouTube player is hidden audio-only by default
+      if (forceMini === true) toggleYtMiniPlayer(false);
     }
 
     function isValidHttpOrigin() {
@@ -4918,16 +4943,91 @@
         window.location.origin !== "null";
     }
 
+    function getHostCurrentBgmPos() {
+      if (S.bgmMode === "yt" && S.ytPlayer && S.ytPlayerReady) {
+        try {
+          const cur = Number(S.ytPlayer.getCurrentTime ? S.ytPlayer.getCurrentTime() : 0);
+          const dur = Number(S.ytPlayer.getDuration ? S.ytPlayer.getDuration() : 0);
+          if (isFinite(cur) && cur >= 0) {
+            return { pos: cur, dur: (isFinite(dur) && dur > 0) ? dur : (S.bgmDuration || 0) };
+          }
+        } catch (e) {}
+      }
+      if (S.bgmMode === "audio") {
+        const a = document.getElementById("direct-bgm-audio");
+        if (a && isFinite(a.currentTime)) {
+          return { pos: a.currentTime, dur: isFinite(a.duration) ? a.duration : 0 };
+        }
+      }
+      if (S.bgmStartedAt > 0) {
+        return { pos: Math.max(0, (Date.now() - S.bgmStartedAt) / 1000), dur: S.bgmDuration || 0 };
+      }
+      return null;
+    }
+
+    function computeHostBgmPosition(room) {
+      if (!room || !room.bgmOn) return 0;
+      const now = Date.now();
+      const dur = Number(room.bgmDuration) || 0;
+      let pos = 0;
+
+      // Prefer Host's live reported playback position (immune to pauses/seeks/loops)
+      if (room.bgmPosAt && Number(room.bgmPosAt) > 0 && typeof room.bgmPosSec === "number") {
+        const delta = Math.max(0, Math.min(45, (now - Number(room.bgmPosAt)) / 1000));
+        pos = Number(room.bgmPosSec) + delta;
+      } else if (room.bgmStartedAt && Number(room.bgmStartedAt) > 0) {
+        pos = Math.max(0, (now - Number(room.bgmStartedAt)) / 1000);
+      }
+
+      if (dur > 5) {
+        pos = pos % dur;
+      }
+      return Math.max(0, pos);
+    }
+
+    function syncGuestBgmDrift(room) {
+      if (S.isHost || !room || !room.bgmOn || !S.bgmOn || S.bgmNeedsTap) return;
+      const now = Date.now();
+      if (now - S.lastGuestSeekAt < 4500) return;
+
+      const targetSec = computeHostBgmPosition(room);
+      if (S.bgmMode === "yt" && S.ytPlayer && S.ytPlayerReady) {
+        try {
+          const st = S.ytPlayer.getPlayerState ? S.ytPlayer.getPlayerState() : -1;
+          if (st !== 1) return;
+          const cur = Number(S.ytPlayer.getCurrentTime ? S.ytPlayer.getCurrentTime() : 0);
+          const dur = Number(S.ytPlayer.getDuration ? S.ytPlayer.getDuration() : 0) || Number(room.bgmDuration) || 0;
+          const wrappedTarget = (dur > 5) ? (targetSec % dur) : targetSec;
+          if (Math.abs(cur - wrappedTarget) > 3.5) {
+            S.lastGuestSeekAt = now;
+            S.ytPlayer.seekTo(wrappedTarget, true);
+          }
+        } catch (e) {}
+      } else if (S.bgmMode === "audio") {
+        const a = document.getElementById("direct-bgm-audio");
+        if (a && !a.paused && isFinite(a.currentTime)) {
+          const dur = isFinite(a.duration) && a.duration > 5 ? a.duration : 0;
+          const wrappedTarget = dur ? (targetSec % dur) : targetSec;
+          if (Math.abs(a.currentTime - wrappedTarget) > 3.5) {
+            S.lastGuestSeekAt = now;
+            try { a.currentTime = wrappedTarget; } catch (e) {}
+          }
+        }
+      }
+    }
+
     function stopAndCloseYtMini() {
       if (canControlRoomBgm()) {
         S.bgmOn = false;
         S.bgmStartedAt = 0;
+        S.bgmPosSec = 0;
+        S.bgmPosAt = 0;
         destroyYtBgmFrame();
         syncBgmStateToRoomHost();
         updateBgmUI();
       } else {
         destroyYtBgmFrame();
-        toast("Đã tắt khung YouTube trên máy bạn.", "info");
+        toast("Đã tắt nhạc YouTube trên máy bạn.", "info");
       }
     }
 
@@ -4940,22 +5040,21 @@
         S.ytPlayer = null;
       }
       S.ytPlayerReady = false;
+      S.ytForceSyncOnPlay = !S.isHost;
 
-      // Always keep mini-player visible inside viewport so Chrome/Safari/iOS do not mute or throttle playback
-      toggleYtMiniPlayer(true);
-      toggleYtMinimized(false);
-      setYtHint("⏳ Đang kết nối YouTube...", false);
+      // Stay completely hidden (stealth audio-only mode) so video never blocks camera seats
+      toggleYtMiniPlayer(false);
+      setYtHint("⏳ Đang kết nối nhạc nền YouTube...", false);
 
-      const startAt = (startSeconds && startSeconds > 2 && startSeconds < 7200) ? Math.floor(startSeconds) : 0;
+      const startAt = (startSeconds && startSeconds > 1 && startSeconds < 14400) ? Math.floor(startSeconds) : 0;
       const validOrigin = isValidHttpOrigin();
       const originParam = validOrigin ? ("&origin=" + encodeURIComponent(window.location.origin)) : "";
       const refParam = validOrigin ? ("&widget_referrer=" + encodeURIComponent(window.location.href)) : "";
       const startParam = startAt > 0 ? ("&start=" + startAt) : "";
 
-      // Create the <iframe> explicitly with strict-origin-when-cross-origin BEFORE binding YT.Player to prevent YouTube Error 153
+      // Omit &playlist= so YouTube strictly honors &start= and seekTo(); looping is handled cleanly in onStateChange === 0
       const src = "https://www.youtube.com/embed/" + encodeURIComponent(videoId) +
-        "?autoplay=1&mute=0&loop=1&playlist=" + encodeURIComponent(videoId) +
-        "&enablejsapi=1&controls=1&playsinline=1&rel=0" + startParam + originParam + refParam;
+        "?autoplay=1&mute=0&enablejsapi=1&controls=1&playsinline=1&rel=0" + startParam + originParam + refParam;
 
       wrap.innerHTML = "";
       const ifr = document.createElement("iframe");
@@ -4986,6 +5085,15 @@
                     ev.target.unMute();
                     ev.target.setVolume(volPct);
                   }
+                  if (!S.isHost && S.roomData && S.roomData.bgmOn) {
+                    const dur = Number(ev.target.getDuration ? ev.target.getDuration() : 0) || Number(S.roomData.bgmDuration) || 0;
+                    let seekSec = computeHostBgmPosition(S.roomData);
+                    if (dur > 5) seekSec = seekSec % dur;
+                    if (seekSec > 1) {
+                      S.lastGuestSeekAt = Date.now();
+                      ev.target.seekTo(seekSec, true);
+                    }
+                  }
                   if (S.bgmOn) ev.target.playVideo();
                 } catch (e) {}
               },
@@ -4994,26 +5102,60 @@
                   S.bgmNeedsTap = false;
                   const bar = document.getElementById("bgm-unlock-bar");
                   if (bar) bar.classList.add("hidden");
-                  setYtHint("🔊 Đang phát nhạc! Bấm [Thu gọn] để thu nhỏ góc.", false);
+                  setYtHint("🔊 Đang phát nhạc nền ẩn!", false);
                   applyYtAudioLoudness();
+
+                  if (S.isHost) {
+                    const lp = getHostCurrentBgmPos();
+                    if (lp) {
+                      S.bgmPosSec = lp.pos;
+                      S.bgmPosAt = Date.now();
+                      if (lp.dur > 0) S.bgmDuration = lp.dur;
+                      syncBgmStateToRoomHost();
+                    }
+                  } else if (S.ytForceSyncOnPlay && S.roomData && S.roomData.bgmOn) {
+                    // Enforce exact Host timestamp the instant playback actually starts (fixes YouTube ignoring &start= or delayed mobile tap)
+                    S.ytForceSyncOnPlay = false;
+                    try {
+                      const cur = Number(ev.target.getCurrentTime ? ev.target.getCurrentTime() : 0);
+                      const dur = Number(ev.target.getDuration ? ev.target.getDuration() : 0) || Number(S.roomData.bgmDuration) || 0;
+                      let targetSec = computeHostBgmPosition(S.roomData);
+                      if (dur > 5) targetSec = targetSec % dur;
+                      if (Math.abs(cur - targetSec) > 2.0) {
+                        S.lastGuestSeekAt = Date.now();
+                        ev.target.seekTo(targetSec, true);
+                      }
+                    } catch (e) {}
+                  }
                 } else if (ev.data === 0 && S.bgmOn) {
+                  // Seamless loop when song ends
                   try {
-                    ev.target.seekTo(0);
+                    ev.target.seekTo(0, true);
                     ev.target.playVideo();
+                    if (S.isHost) {
+                      S.bgmPosSec = 0;
+                      S.bgmPosAt = Date.now();
+                      S.bgmStartedAt = Date.now();
+                      syncBgmStateToRoomHost();
+                    }
                   } catch (e) {}
                 } else if (ev.data === -1 || ev.data === 2) {
-                  setYtHint("👉 Chạm nút ▶ màu đỏ trên khung YouTube để phát tiếng!", false);
+                  if (!S.isHost && S.bgmOn) {
+                    S.bgmNeedsTap = true;
+                    const bar = document.getElementById("bgm-unlock-bar");
+                    if (bar) bar.classList.remove("hidden");
+                  }
                 }
               },
               onError: function (ev) {
                 const code = ev && ev.data;
                 if (code === 153) {
                   if (!isValidHttpOrigin()) {
-                    setYtHint("⚠️ Lỗi 153: YouTube chặn phát trong khung Xem trước / ổ D://. Hãy mở bằng link GitHub (https://) để phát YouTube!", true);
+                    setYtHint("⚠️ Lỗi 153: YouTube chặn phát trong khung Xem trước / ổ D://. Hãy mở bằng link GitHub (https://)!", true);
                     toast("⚠️ YouTube chặn phát trong khung Xem trước (Lỗi 153) — hãy test trên link GitHub https://!", "warn");
                   } else {
-                    setYtHint("⚠️ Lỗi 153: Trình duyệt/AdBlock đang ẩn Referer tới YouTube. Tắt chặn quảng cáo hoặc dùng link .mp3!", true);
-                    toast("⚠️ Lỗi 153 từ YouTube: hãy kiểm tra tiện ích chặn quảng cáo/quyền riêng tư!", "error");
+                    setYtHint("⚠️ Lỗi 153: Trình duyệt/AdBlock đang ẩn Referer tới YouTube.", true);
+                    toast("⚠️ Lỗi 153 từ YouTube: hãy kiểm tra tiện ích chặn quảng cáo!", "error");
                   }
                 } else if (code === 101 || code === 150) {
                   setYtHint("❌ Video này bị chủ kênh chặn nhúng! Hãy chọn bản Lyric/Cover khác hoặc link .mp3.", true);
@@ -5041,22 +5183,29 @@
       const host = document.getElementById("yt-bgm-host");
       if (!host) return;
       if (typeof forceState === "boolean") {
-        host.classList.toggle("yt-visible", forceState);
+        host.classList.toggle("yt-debug-visible", forceState);
       } else {
-        host.classList.toggle("yt-visible");
+        host.classList.toggle("yt-debug-visible");
       }
     }
 
     async function syncBgmStateToRoomHost() {
       if (!S.isHost || !S.roomCode || !S.roomData) return;
       S.bgmSeq = (S.bgmSeq || 0) + 1;
+      const now = Date.now();
+      const livePos = S.bgmOn ? getHostCurrentBgmPos() : null;
+      const posSec = livePos ? Number(livePos.pos.toFixed(2)) : 0;
+      const durSec = livePos && livePos.dur > 0 ? Number(livePos.dur.toFixed(2)) : Number((S.bgmDuration || 0).toFixed(2));
       const payload = {
         bgmOn: !!S.bgmOn,
         bgmMode: S.bgmMode || "synth",
         bgmTrack: Number(S.bgmTrack) || 0,
         bgmYtId: S.bgmYtId || "",
         bgmYtUrl: S.bgmYtUrl || "",
-        bgmStartedAt: S.bgmOn ? (S.bgmStartedAt || Date.now()) : 0,
+        bgmStartedAt: S.bgmOn ? (S.bgmStartedAt || now) : 0,
+        bgmPosSec: posSec,
+        bgmPosAt: S.bgmOn ? now : 0,
+        bgmDuration: durSec,
         bgmSeq: S.bgmSeq
       };
       Object.assign(S.roomData, payload);
@@ -5064,7 +5213,7 @@
         await fsPatchRoom(
           S.roomCode,
           payload,
-          ["bgmOn", "bgmMode", "bgmTrack", "bgmYtId", "bgmYtUrl", "bgmStartedAt", "bgmSeq"]
+          ["bgmOn", "bgmMode", "bgmTrack", "bgmYtId", "bgmYtUrl", "bgmStartedAt", "bgmPosSec", "bgmPosAt", "bgmDuration", "bgmSeq"]
         );
       } catch (e) {}
     }
@@ -5077,9 +5226,19 @@
       const rYtId = room.bgmYtId || "";
       const rYtUrl = room.bgmYtUrl || "";
       const rSeq = Number(room.bgmSeq) || 0;
+      // Track identity excludes position updates so we never remount the iframe during heartbeat sync
       const key = [rOn ? 1 : 0, rMode, rTrack, rYtId, rYtUrl, rSeq].join("|");
 
-      if (S.guestSyncedBgmKey === key) return;
+      S.bgmStartedAt = Number(room.bgmStartedAt) || 0;
+      S.bgmPosSec = Number(room.bgmPosSec) || 0;
+      S.bgmPosAt = Number(room.bgmPosAt) || 0;
+      S.bgmDuration = Number(room.bgmDuration) || 0;
+
+      if (S.guestSyncedBgmKey === key) {
+        // Same song still playing: gently keep guest synced to Host's live second
+        syncGuestBgmDrift(room);
+        return;
+      }
       S.guestSyncedBgmKey = key;
 
       S.bgmOn = rOn;
@@ -5087,7 +5246,6 @@
       S.bgmTrack = rTrack;
       S.bgmYtId = rYtId;
       S.bgmYtUrl = rYtUrl;
-      S.bgmStartedAt = Number(room.bgmStartedAt) || 0;
 
       const unlockBar = document.getElementById("bgm-unlock-bar");
 
@@ -5101,18 +5259,18 @@
         return;
       }
 
-      const elapsedSec = S.bgmStartedAt > 0 ? Math.max(0, Math.floor((Date.now() - S.bgmStartedAt) / 1000)) : 0;
+      const targetSec = computeHostBgmPosition(room);
 
       if (rMode === "yt" && rYtId) {
         stopSynthBgm();
         stopDirectAudioBgm();
-        mountYtBgmFrame(rYtId, elapsedSec);
+        mountYtBgmFrame(rYtId, targetSec);
         S.bgmNeedsTap = true;
         if (unlockBar) unlockBar.classList.remove("hidden");
       } else if (rMode === "audio" && rYtUrl) {
         stopSynthBgm();
         destroyYtBgmFrame();
-        playDirectAudioBgm(rYtUrl, elapsedSec);
+        playDirectAudioBgm(rYtUrl, targetSec);
       } else {
         destroyYtBgmFrame();
         stopDirectAudioBgm();
@@ -5134,19 +5292,26 @@
       if (unlockBar) unlockBar.classList.add("hidden");
 
       if (!S.bgmOn) return;
-      const elapsedSec = S.bgmStartedAt > 0 ? Math.max(0, Math.floor((Date.now() - S.bgmStartedAt) / 1000)) : 0;
+      const targetSec = S.roomData
+        ? computeHostBgmPosition(S.roomData)
+        : (S.bgmStartedAt > 0 ? Math.max(0, (Date.now() - S.bgmStartedAt) / 1000) : 0);
 
       if (S.bgmMode === "yt" && S.bgmYtId) {
-        toggleYtMiniPlayer(true);
-        toggleYtMinimized(false);
+        // Keep YouTube completely hidden while unlocking audio and jumping right to Host's current second
+        toggleYtMiniPlayer(false);
+        S.ytForceSyncOnPlay = true;
         if (!S.ytPlayer && !document.getElementById("yt-bgm-iframe")) {
-          mountYtBgmFrame(S.bgmYtId, elapsedSec);
+          mountYtBgmFrame(S.bgmYtId, targetSec);
         } else {
           applyYtAudioLoudness();
+          if (targetSec > 1) {
+            S.lastGuestSeekAt = Date.now();
+            sendYtCommand("seekTo", [targetSec, true]);
+          }
           sendYtCommand("playVideo", []);
         }
       } else if (S.bgmMode === "audio" && S.bgmYtUrl) {
-        playDirectAudioBgm(S.bgmYtUrl, elapsedSec);
+        playDirectAudioBgm(S.bgmYtUrl, targetSec);
       } else {
         const ctx = ensureBgmAudioGraph();
         if (ctx && ctx.state === "suspended") {
@@ -5179,13 +5344,16 @@
         S.bgmMode = "yt";
         S.bgmOn = true;
         S.bgmStartedAt = Date.now();
+        S.bgmPosSec = 0;
+        S.bgmPosAt = Date.now();
+        S.bgmDuration = 0;
         stopSynthBgm();
         stopDirectAudioBgm();
         mountYtBgmFrame(vid, 0);
         syncBgmStateToRoomHost();
         updateBgmUI();
         closeSettings();
-        toast("▶️ Đã mở khung nhạc YouTube ở góc dưới trái! (Nếu chưa có tiếng, bấm ▶ trên khung)", "ok");
+        toast("🎵 Đang phát nhạc nền YouTube ẩn cho cả phòng!", "ok");
         return;
       }
 
@@ -5196,6 +5364,9 @@
         S.bgmMode = "audio";
         S.bgmOn = true;
         S.bgmStartedAt = Date.now();
+        S.bgmPosSec = 0;
+        S.bgmPosAt = Date.now();
+        S.bgmDuration = 0;
         stopSynthBgm();
         destroyYtBgmFrame();
         playDirectAudioBgm(raw, 0);
@@ -5313,7 +5484,7 @@
           if (!S.ytPlayer && !document.getElementById("yt-bgm-iframe")) {
             mountYtBgmFrame(S.bgmYtId, 0);
           } else {
-            toggleYtMiniPlayer(true);
+            toggleYtMiniPlayer(false);
             applyYtAudioLoudness();
             sendYtCommand("playVideo", []);
           }
